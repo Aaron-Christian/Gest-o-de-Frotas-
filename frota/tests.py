@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .forms import VeiculoForm
-from .models import Veiculo
+from .models import Motorista, Veiculo
 
 
 class VeiculoTests(TestCase):
@@ -90,3 +90,64 @@ class VeiculoTests(TestCase):
         )
         self.assertFalse(form.is_valid())
         self.assertIn("status", form.errors)
+
+
+class MotoristaListaTests(TestCase):
+    def setUp(self):
+        self.joao = Motorista.objects.create(
+            nome="João Silva",
+            cpf="111.111.111-11",
+            matricula="M001",
+            categoria_cnh=Motorista.CategoriaCNH.D,
+            tipo_transporte=Motorista.TipoTransporte.PESSOAS,
+        )
+        self.maria = Motorista.objects.create(
+            nome="Maria Souza",
+            cpf="222.222.222-22",
+            matricula="M002",
+            categoria_cnh=Motorista.CategoriaCNH.C,
+            tipo_transporte=Motorista.TipoTransporte.MATERIAIS,
+            status=Motorista.Status.INATIVO,
+        )
+
+    def test_listar_motoristas(self):
+        resposta = self.client.get(reverse("motorista_lista"))
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "João Silva")
+        self.assertContains(resposta, "Maria Souza")
+
+    def test_pesquisar_por_nome_cpf_e_matricula(self):
+        por_nome = self.client.get(reverse("motorista_lista"), {"busca": "joão"})
+        self.assertContains(por_nome, "João Silva")
+        self.assertNotContains(por_nome, "Maria Souza")
+
+        por_cpf = self.client.get(reverse("motorista_lista"), {"busca": "222.222"})
+        self.assertContains(por_cpf, "Maria Souza")
+        self.assertNotContains(por_cpf, "João Silva")
+
+        por_matricula = self.client.get(reverse("motorista_lista"), {"busca": "M001"})
+        self.assertContains(por_matricula, "João Silva")
+        self.assertNotContains(por_matricula, "Maria Souza")
+
+    def test_filtrar_por_status(self):
+        resposta = self.client.get(
+            reverse("motorista_lista"), {"status": Motorista.Status.INATIVO}
+        )
+
+        self.assertContains(resposta, "Maria Souza")
+        self.assertNotContains(resposta, "João Silva")
+
+    def test_visualizar_motorista(self):
+        resposta = self.client.get(reverse("motorista_detalhe", args=[self.joao.pk]))
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "M001")
+
+    def test_inativar_motorista_sem_excluir_historico(self):
+        resposta = self.client.post(reverse("motorista_inativar", args=[self.joao.pk]))
+
+        self.assertRedirects(resposta, reverse("motorista_lista"))
+        self.joao.refresh_from_db()
+        self.assertEqual(self.joao.status, Motorista.Status.INATIVO)
+        self.assertEqual(Motorista.objects.count(), 2)

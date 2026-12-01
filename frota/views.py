@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import VeiculoForm
-from .models import Veiculo
+from .models import Motorista, Veiculo
 
 
 def inicio(request):
@@ -93,3 +93,46 @@ def veiculo_inativar(request, pk):
         messages.success(request, f"Veículo {veiculo.placa} inativado com sucesso.")
 
     return redirect("veiculo_lista")
+
+
+def motorista_lista(request):
+    motoristas = Motorista.objects.all()
+    busca = request.GET.get("busca", "").strip()
+    status_atual = request.GET.get("status", "").strip()
+
+    if busca:
+        motoristas = motoristas.filter(
+            Q(nome__icontains=busca)
+            | Q(cpf__icontains=busca)
+            | Q(matricula__icontains=busca)
+        )
+
+    if status_atual in Motorista.Status.values:
+        motoristas = motoristas.filter(status=status_atual)
+
+    contexto = {
+        "motoristas": motoristas,
+        "busca": busca,
+        "status_atual": status_atual,
+        "status_opcoes": Motorista.Status.choices,
+    }
+    return render(request, "frota/motorista_lista.html", contexto)
+
+
+def motorista_detalhe(request, pk):
+    motorista = get_object_or_404(Motorista, pk=pk)
+    return render(request, "frota/motorista_detalhe.html", {"motorista": motorista})
+
+
+@require_POST
+def motorista_inativar(request, pk):
+    motorista = get_object_or_404(Motorista, pk=pk)
+
+    if motorista.status == Motorista.Status.INATIVO:
+        messages.info(request, f"O motorista {motorista.nome} já está inativo.")
+    else:
+        motorista.status = Motorista.Status.INATIVO
+        motorista.save(update_fields=["status"])
+        messages.success(request, f"Motorista {motorista.nome} inativado com sucesso.")
+
+    return redirect("motorista_lista")

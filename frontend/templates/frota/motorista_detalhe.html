@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}{{ motorista.nome }} • Gestão de Frotas{% endblock %}
+{% block page_title %}Detalhes do motorista{% endblock %}
+
+{% block content %}
+<div class="painel">
+    <div class="cabecalho-secao">
+        <h2>{{ motorista.nome }}</h2>
+        <span class="badge badge-{{ motorista.status|lower }}">
+            {{ motorista.get_status_display }}
+        </span>
+    </div>
+
+    <div class="detalhes-grid">
+        <div class="detalhe-item">
+            <span class="detalhe-rotulo">Nome</span>
+            <strong>{{ motorista.nome }}</strong>
+        </div>
+        <div class="detalhe-item">
+            <span class="detalhe-rotulo">CPF</span>
+            <span>{{ motorista.cpf }}</span>
+        </div>
+        <div class="detalhe-item">
+            <span class="detalhe-rotulo">Matrícula</span>
+            <span>{{ motorista.matricula }}</span>
+        </div>
+        <div class="detalhe-item">
+            <span class="detalhe-rotulo">Categoria da CNH</span>
+            <span>{{ motorista.get_categoria_cnh_display }}</span>
+        </div>
+        <div class="detalhe-item">
+            <span class="detalhe-rotulo">Tipo de transporte</span>
+            <span>{{ motorista.get_tipo_transporte_display }}</span>
+        </div>
+        <div class="detalhe-item">
+            <span class="detalhe-rotulo">Status</span>
+            <span>{{ motorista.get_status_display }}</span>
+        </div>
+    </div>
+
+    <div class="acoes-form">
+        <a href="#" class="btn btn-primario btn-desativado">Editar</a>
+        {% if motorista.status != "INATIVO" %}
+            <form method="post" action="{% url 'motorista_inativar' motorista.pk %}" class="form-inline">
+                {% csrf_token %}
+                <button
+                    type="submit"
+                    class="btn btn-perigo"
+                    onclick="return confirm('Deseja realmente inativar o motorista {{ motorista.nome }}?')"
+                >
+                    Inativar
+                </button>
+            </form>
+        {% endif %}
+        <a href="{% url 'motorista_lista' %}" class="btn btn-secundario">Voltar para lista</a>
+    </div>
+</div>
+{% endblock %}

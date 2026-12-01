@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Motoristas • Gestão de Frotas{% endblock %}
+{% block page_title %}Motoristas{% endblock %}
+
+{% block content %}
+<div class="painel">
+    <div class="cabecalho-secao">
+        <h2>Lista de motoristas</h2>
+        <a href="#" class="btn btn-primario btn-desativado" title="Disponível no próximo passo">+ Novo motorista</a>
+    </div>
+
+    <form method="get" class="filtros">
+        <input
+            type="text"
+            name="busca"
+            value="{{ busca }}"
+            placeholder="Buscar por nome, CPF ou matrícula..."
+        >
+
+        <select name="status">
+            <option value="">Todos os status</option>
+            {% for valor, rotulo in status_opcoes %}
+                <option value="{{ valor }}" {% if status_atual == valor %}selected{% endif %}>
+                    {{ rotulo }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit" class="btn btn-primario">Filtrar</button>
+
+        {% if busca or status_atual %}
+            <a href="{% url 'motorista_lista' %}" class="btn btn-secundario">Limpar</a>
+        {% endif %}
+    </form>
+
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>CPF</th>
+                <th>Matrícula</th>
+                <th>CNH</th>
+                <th>Transporte</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for motorista in motoristas %}
+                <tr>
+                    <td><strong>{{ motorista.nome }}</strong></td>
+                    <td>{{ motorista.cpf }}</td>
+                    <td>{{ motorista.matricula }}</td>
+                    <td>{{ motorista.get_categoria_cnh_display }}</td>
+                    <td>{{ motorista.get_tipo_transporte_display }}</td>
+                    <td>
+                        <span class="badge badge-{{ motorista.status|lower }}">
+                            {{ motorista.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="acoes">
+                        <a href="{% url 'motorista_detalhe' motorista.pk %}" class="btn btn-secundario btn-pequeno">Ver</a>
+                        <a href="#" class="btn btn-secundario btn-pequeno btn-desativado">Editar</a>
+                        {% if motorista.status != "INATIVO" %}
+                            <form method="post" action="{% url 'motorista_inativar' motorista.pk %}" class="form-inline">
+                                {% csrf_token %}
+                                <button
+                                    type="submit"
+                                    class="btn btn-perigo btn-pequeno"
+                                    onclick="return confirm('Deseja realmente inativar o motorista {{ motorista.nome }}?')"
+                                >
+                                    Inativar
+                                </button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="7" class="vazio">Nenhum motorista encontrado.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
