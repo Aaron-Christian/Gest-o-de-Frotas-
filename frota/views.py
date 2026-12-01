@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import VeiculoForm
+from .forms import MotoristaForm, VeiculoForm
 from .models import Motorista, Veiculo
 
 
@@ -119,9 +119,50 @@ def motorista_lista(request):
     return render(request, "frota/motorista_lista.html", contexto)
 
 
+def motorista_criar(request):
+    if request.method == "POST":
+        form = MotoristaForm(request.POST)
+        if form.is_valid():
+            motorista = form.save()
+            messages.success(request, f"Motorista {motorista.nome} cadastrado com sucesso.")
+            return redirect("motorista_lista")
+        messages.error(request, "Corrija os erros no formulário antes de salvar.")
+    else:
+        form = MotoristaForm()
+
+    contexto = {
+        "form": form,
+        "titulo": "Novo motorista",
+        "botao": "Cadastrar motorista",
+    }
+    return render(request, "frota/motorista_form.html", contexto)
+
+
 def motorista_detalhe(request, pk):
     motorista = get_object_or_404(Motorista, pk=pk)
     return render(request, "frota/motorista_detalhe.html", {"motorista": motorista})
+
+
+def motorista_editar(request, pk):
+    motorista = get_object_or_404(Motorista, pk=pk)
+
+    if request.method == "POST":
+        form = MotoristaForm(request.POST, instance=motorista)
+        if form.is_valid():
+            motorista = form.save()
+            messages.success(request, f"Motorista {motorista.nome} atualizado com sucesso.")
+            return redirect("motorista_lista")
+        messages.error(request, "Corrija os erros no formulário antes de salvar.")
+    else:
+        form = MotoristaForm(instance=motorista)
+
+    contexto = {
+        "form": form,
+        "motorista": motorista,
+        "titulo": f"Editar motorista {motorista.nome}",
+        "botao": "Salvar alterações",
+    }
+    return render(request, "frota/motorista_form.html", contexto)
 
 
 @require_POST

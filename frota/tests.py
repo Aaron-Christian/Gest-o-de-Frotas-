@@ -47,28 +47,29 @@ class VeiculoTests(TestCase):
 
         self.assertRedirects(resposta, reverse("veiculo_lista"))
         novo = Veiculo.objects.get(placa="GHI4J56")
-        self.assertEqual(novo.cor, "Prata")
+        self.assertEqual(novo.modelo, "Hilux")
+        self.assertEqual(Veiculo.objects.count(), 2)
 
     def test_visualizar_e_editar_veiculo(self):
-        resposta_detalhe = self.client.get(
-            reverse("veiculo_detalhe", args=[self.veiculo.pk])
-        )
-        self.assertEqual(resposta_detalhe.status_code, 200)
-        self.assertContains(resposta_detalhe, "ABC1D23")
+        detalhe = self.client.get(reverse("veiculo_detalhe", args=[self.veiculo.pk]))
+        self.assertEqual(detalhe.status_code, 200)
+        self.assertContains(detalhe, "ABC1D23")
 
-        resposta_editar = self.client.post(
-            reverse("veiculo_editar", args=[self.veiculo.pk]),
-            data={
-                "marca": "Fiat",
-                "modelo": "Uno Way",
-                "ano": 2021,
-                "placa": "ABC1D23",
-                "status": Veiculo.Status.ATIVO,
-            },
+        dados = {
+            "marca": "Fiat",
+            "modelo": "Mobi",
+            "ano": 2021,
+            "placa": "ABC1D23",
+            "status": Veiculo.Status.ATIVO,
+        }
+        resposta = self.client.post(
+            reverse("veiculo_editar", args=[self.veiculo.pk]), data=dados
         )
-        self.assertRedirects(resposta_editar, reverse("veiculo_lista"))
+
+        self.assertRedirects(resposta, reverse("veiculo_lista"))
         self.veiculo.refresh_from_db()
-        self.assertEqual(self.veiculo.modelo, "Uno Way")
+        self.assertEqual(self.veiculo.modelo, "Mobi")
+        self.assertEqual(self.veiculo.ano, 2021)
 
     def test_inativar_veiculo_sem_excluir_historico(self):
         resposta = self.client.post(reverse("veiculo_inativar", args=[self.veiculo.pk]))
@@ -78,16 +79,17 @@ class VeiculoTests(TestCase):
         self.assertEqual(self.veiculo.status, Veiculo.Status.INATIVO)
         self.assertEqual(Veiculo.objects.count(), 1)
 
-    def test_nao_permite_escolher_em_manutencao_manualmente(self):
+    def test_nao_permite_em_manutencao_manualmente(self):
         form = VeiculoForm(
             data={
-                "marca": "Volkswagen",
-                "modelo": "Saveiro",
+                "marca": "Ford",
+                "modelo": "Ranger",
                 "ano": 2022,
-                "placa": "XYZ9K88",
+                "placa": "XYZ9K87",
                 "status": Veiculo.Status.EM_MANUTENCAO,
             }
         )
+
         self.assertFalse(form.is_valid())
         self.assertIn("status", form.errors)
 
@@ -151,3 +153,74 @@ class MotoristaListaTests(TestCase):
         self.joao.refresh_from_db()
         self.assertEqual(self.joao.status, Motorista.Status.INATIVO)
         self.assertEqual(Motorista.objects.count(), 2)
+
+
+class MotoristaFormTests(TestCase):
+    def setUp(self):
+        self.joao = Motorista.objects.create(
+            nome="João Silva",
+            cpf="111.111.111-11",
+            matricula="M001",
+            categoria_cnh=Motorista.CategoriaCNH.D,
+            tipo_transporte=Motorista.TipoTransporte.PESSOAS,
+        )
+
+    def dados_motorista(self, **alteracoes):
+        dados = {
+            "nome": "Carlos Pereira",
+            "cpf": "333.333.333-33",
+            "matricula": "M003",
+            "categoria_cnh": Motorista.CategoriaCNH.B,
+            "tipo_transporte": Motorista.TipoTransporte.AMBOS,
+            "status": Motorista.Status.ATIVO,
+        }
+        dados.update(alteracoes)
+        return dados
+
+    def test_t02_rejeitar_cpf_duplicado(self):
+        """T02: não deve permitir cadastrar dois motoristas com o mesmo CPF."""
+        resposta = self.client.post(
+            reverse("motorista_criar"),
+            data=self.dados_motorista(cpf="11111111111"),
+        )
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Já existe um motorista cadastrado com este CPF.")
+        self.assertEqual(Motorista.objects.count(), 1)
+
+    def test_t03_rejeitar_matricula_duplicada(self):
+        """T03: não deve permitir cadastrar dois motoristas com a mesma matrícula."""
+        resposta = self.client.post(
+            reverse("motorista_criar"),
+            data=self.dados_motorista(matricula="m001"),
+        )
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Já existe um motorista cadastrado com esta matrícula.")
+        self.assertEqual(Motorista.objects.count(), 1)
+
+    def test_cadastrar_motorista_valido(self):
+        resposta = self.client.post(
+            reverse("motorista_criar"),
+            data=self.dados_motorista(cpf="33333333333", matricula="m003"),
+        )
+
+        self.assertRedirects(resposta, reverse("motorista_lista"))
+        novo = Motorista.objects.get(matricula="M003")
+        self.assertEqual(novo.cpf, "333.333.333-33")
+        self.assertEqual(Motorista.objects.count(), 2)
+
+    def test_editar_motorista_mantendo_cpf_e_matricula(self):
+        resposta = self.client.post(
+            reverse("motorista_editar", args=[self.joao.pk]),
+            data=self.dados_motorista(
+                nome="João Silva Santos",
+                cpf="111.111.111-11",
+                matricula="M001",
+            ),
+        )
+
+        self.assertRedirects(resposta, reverse("motorista_lista"))
+        self.joao.refresh_from_db()
+        self.assertEqual(self.joao.nome, "João Silva Santos")
+        self.assertEqual(self.joao.categoria_cnh, Motorista.CategoriaCNH.B)

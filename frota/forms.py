@@ -1,6 +1,8 @@
+import re
+
 from django import forms
 
-from .models import Veiculo
+from .models import Motorista, Veiculo
 
 
 class VeiculoForm(forms.ModelForm):
@@ -78,3 +80,50 @@ class VeiculoForm(forms.ModelForm):
                 "O status 'Em manutenção' só pode ser definido ao abrir uma manutenção."
             )
         return status
+
+
+class MotoristaForm(forms.ModelForm):
+    class Meta:
+        model = Motorista
+        fields = [
+            "nome",
+            "cpf",
+            "matricula",
+            "categoria_cnh",
+            "tipo_transporte",
+            "status",
+        ]
+        widgets = {
+            "nome": forms.TextInput(attrs={"placeholder": "Ex.: João da Silva"}),
+            "cpf": forms.TextInput(attrs={"placeholder": "Ex.: 123.456.789-09"}),
+            "matricula": forms.TextInput(attrs={"placeholder": "Ex.: M003"}),
+        }
+
+    def clean_nome(self):
+        nome = " ".join(self.cleaned_data["nome"].split())
+        if len(nome) < 3:
+            raise forms.ValidationError("Informe o nome completo do motorista.")
+        return nome
+
+    def clean_cpf(self):
+        numeros = re.sub(r"\D", "", self.cleaned_data["cpf"])
+        if len(numeros) != 11:
+            raise forms.ValidationError("O CPF deve ter 11 números.")
+
+        cpf = f"{numeros[:3]}.{numeros[3:6]}.{numeros[6:9]}-{numeros[9:]}"
+
+        consulta = Motorista.objects.filter(cpf=cpf)
+        if self.instance.pk:
+            consulta = consulta.exclude(pk=self.instance.pk)
+        if consulta.exists():
+            raise forms.ValidationError("Já existe um motorista cadastrado com este CPF.")
+        return cpf
+
+    def clean_matricula(self):
+        matricula = self.cleaned_data["matricula"].strip().upper()
+        consulta = Motorista.objects.filter(matricula__iexact=matricula)
+        if self.instance.pk:
+            consulta = consulta.exclude(pk=self.instance.pk)
+        if consulta.exists():
+            raise forms.ValidationError("Já existe um motorista cadastrado com esta matrícula.")
+        return matricula

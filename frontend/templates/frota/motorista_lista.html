@@ -7,7 +7,7 @@
 <div class="painel">
     <div class="cabecalho-secao">
         <h2>Lista de motoristas</h2>
-        <a href="#" class="btn btn-primario btn-desativado" title="Disponível no próximo passo">+ Novo motorista</a>
+        <a href="{% url 'motorista_criar' %}" class="btn btn-primario">+ Novo motorista</a>
     </div>
 
     <form method="get" class="filtros">
@@ -61,7 +61,7 @@
                     </td>
                     <td class="acoes">
                         <a href="{% url 'motorista_detalhe' motorista.pk %}" class="btn btn-secundario btn-pequeno">Ver</a>
-                        <a href="#" class="btn btn-secundario btn-pequeno btn-desativado">Editar</a>
+                        <a href="{% url 'motorista_editar' motorista.pk %}" class="btn btn-secundario btn-pequeno">Editar</a>
                         {% if motorista.status != "INATIVO" %}
                             <form method="post" action="{% url 'motorista_inativar' motorista.pk %}" class="form-inline">
                                 {% csrf_token %}
