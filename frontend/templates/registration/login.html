@@ -1,0 +1,94 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrar • Gestão de Frotas</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <style>
+        .login-pagina {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f1f5f9;
+            padding: 24px;
+        }
+        .login-caixa {
+            width: 100%;
+            max-width: 380px;
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 32px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+        }
+        .login-caixa h1 {
+            margin: 0 0 4px;
+            font-size: 24px;
+        }
+        .login-subtitulo {
+            margin: 0 0 24px;
+            color: #64748b;
+        }
+        .login-campo {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+        .login-campo input {
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+        .login-erro {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 10px 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+        .login-caixa .btn {
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-pagina">
+        <div class="login-caixa">
+            <h1>Gestão de Frotas</h1>
+            <p class="login-subtitulo">Entre com seu usuário e senha.</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alerta alerta-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                <div class="login-erro">Usuário ou senha incorretos. Tente novamente.</div>
+            {% endif %}
+
+            <form method="post">
+                {% csrf_token %}
+
+                <div class="login-campo">
+                    <label for="id_username">Usuário</label>
+                    <input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}" autofocus required>
+                </div>
+
+                <div class="login-campo">
+                    <label for="id_password">Senha</label>
+                    <input type="password" name="password" id="id_password" required>
+                </div>
+
+                <input type="hidden" name="next" value="{{ next }}">
+
+                <button type="submit" class="btn btn-primario">Entrar</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

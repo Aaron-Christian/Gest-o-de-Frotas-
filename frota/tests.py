@@ -1,3 +1,4 @@
+from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
@@ -5,8 +6,69 @@ from .forms import VeiculoForm
 from .models import Motorista, Veiculo
 
 
-class VeiculoTests(TestCase):
+class UsuarioLogadoTestCase(TestCase):
+    """Base para os testes das telas internas: cria um usuário e já entra com ele."""
+
     def setUp(self):
+        self.usuario = User.objects.create_user(username="gestor", password="SenhaTeste123!")
+        self.client.force_login(self.usuario)
+
+
+class AutenticacaoTests(TestCase):
+    def setUp(self):
+        self.usuario = User.objects.create_user(username="gestor", password="SenhaTeste123!")
+
+    def test_t09_bloquear_acesso_sem_login(self):
+        """T09: quem não está logado deve ser mandado para a tela de login."""
+        paginas = [
+            reverse("inicio"),
+            reverse("veiculo_lista"),
+            reverse("veiculo_criar"),
+            reverse("motorista_lista"),
+            reverse("motorista_criar"),
+        ]
+
+        for pagina in paginas:
+            with self.subTest(pagina=pagina):
+                resposta = self.client.get(pagina)
+                self.assertRedirects(resposta, f"{reverse('login')}?next={pagina}")
+
+    def test_tela_de_login_abre_sem_estar_logado(self):
+        resposta = self.client.get(reverse("login"))
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Entrar")
+
+    def test_login_com_dados_corretos(self):
+        resposta = self.client.post(
+            reverse("login"),
+            data={"username": "gestor", "password": "SenhaTeste123!"},
+        )
+
+        self.assertRedirects(resposta, reverse("inicio"), fetch_redirect_response=False)
+
+    def test_login_com_senha_errada_mostra_mensagem(self):
+        resposta = self.client.post(
+            reverse("login"),
+            data={"username": "gestor", "password": "senhaerrada"},
+        )
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Usuário ou senha incorretos. Tente novamente.")
+
+    def test_logout_encerra_a_sessao(self):
+        self.client.force_login(self.usuario)
+
+        resposta = self.client.post(reverse("logout"))
+        self.assertRedirects(resposta, reverse("login"))
+
+        depois = self.client.get(reverse("veiculo_lista"))
+        self.assertEqual(depois.status_code, 302)
+
+
+class VeiculoTests(UsuarioLogadoTestCase):
+    def setUp(self):
+        super().setUp()
         self.veiculo = Veiculo.objects.create(
             placa="ABC1D23",
             marca="Fiat",
@@ -94,8 +156,9 @@ class VeiculoTests(TestCase):
         self.assertIn("status", form.errors)
 
 
-class MotoristaListaTests(TestCase):
+class MotoristaListaTests(UsuarioLogadoTestCase):
     def setUp(self):
+        super().setUp()
         self.joao = Motorista.objects.create(
             nome="João Silva",
             cpf="111.111.111-11",
@@ -155,8 +218,9 @@ class MotoristaListaTests(TestCase):
         self.assertEqual(Motorista.objects.count(), 2)
 
 
-class MotoristaFormTests(TestCase):
+class MotoristaFormTests(UsuarioLogadoTestCase):
     def setUp(self):
+        super().setUp()
         self.joao = Motorista.objects.create(
             nome="João Silva",
             cpf="111.111.111-11",

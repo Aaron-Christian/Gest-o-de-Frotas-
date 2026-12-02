@@ -22,8 +22,18 @@
         </aside>
 
         <div class="conteudo-principal">
-            <header class="topo">
+            <header class="topo" style="display: flex; align-items: center; justify-content: space-between; gap: 16px;">
                 <h1>{% block page_title %}Gestão de Frotas{% endblock %}</h1>
+
+                {% if user.is_authenticated %}
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span>Olá, <strong>{{ user.get_username }}</strong></span>
+                        <form method="post" action="{% url 'logout' %}" class="form-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-secundario btn-pequeno">Sair</button>
+                        </form>
+                    </div>
+                {% endif %}
             </header>
 
             <main class="conteudo">
