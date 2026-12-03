@@ -505,3 +505,74 @@ class VinculoElegibilidadeTests(UsuarioLogadoTestCase):
 
         self.assertRedirects(resposta, reverse("vinculo_lista"))
         self.assertEqual(Vinculo.objects.count(), 1)
+
+
+class FluxoCompletoTests(TestCase):
+    """Revisão: percorre o fluxo inteiro, do login ao logout, como o gestor faria."""
+
+    def test_fluxo_login_vinculo_desvinculo_historico_logout(self):
+        User.objects.create_user(username="gestor", password="SenhaTeste123!")
+
+        # 1. Login com usuário e senha
+        login = self.client.post(
+            reverse("login"),
+            data={"username": "gestor", "password": "SenhaTeste123!"},
+        )
+        self.assertRedirects(login, reverse("inicio"), fetch_redirect_response=False)
+
+        # 2. Cadastro de veículo e motorista pelas telas
+        self.client.post(
+            reverse("veiculo_criar"),
+            data={
+                "marca": "Toyota",
+                "modelo": "Hilux",
+                "ano": 2023,
+                "placa": "ghi4j56",
+                "status": Veiculo.Status.ATIVO,
+            },
+        )
+        self.client.post(
+            reverse("motorista_criar"),
+            data={
+                "nome": "Daniel Barros",
+                "cpf": "44444444444",
+                "matricula": "m004",
+                "categoria_cnh": Motorista.CategoriaCNH.B,
+                "tipo_transporte": Motorista.TipoTransporte.AMBOS,
+                "status": Motorista.Status.ATIVO,
+            },
+        )
+        veiculo = Veiculo.objects.get(placa="GHI4J56")
+        motorista = Motorista.objects.get(matricula="M004")
+
+        # 3. Vínculo
+        vincular = self.client.post(
+            reverse("vinculo_criar"),
+            data={
+                "motorista": motorista.pk,
+                "veiculo": veiculo.pk,
+                "data_inicio": "2026-12-03",
+            },
+            follow=True,
+        )
+        self.assertContains(vincular, "Motorista Daniel Barros vinculado ao veículo GHI4J56.")
+        vinculo = Vinculo.objects.get()
+
+        # 4. Desvínculo
+        desvincular = self.client.post(
+            reverse("vinculo_desvincular", args=[vinculo.pk]), follow=True
+        )
+        self.assertContains(desvincular, "Motorista Daniel Barros desvinculado do veículo GHI4J56.")
+
+        # 5. Histórico: o vínculo continua na lista, encerrado e com data de término
+        vinculo.refresh_from_db()
+        historico = self.client.get(reverse("vinculo_lista"), {"busca": "Daniel"})
+        self.assertContains(historico, "Daniel Barros")
+        self.assertContains(historico, "Encerrado")
+        self.assertContains(historico, vinculo.data_termino.strftime("%d/%m/%Y"))
+        self.assertEqual(Vinculo.objects.count(), 1)
+
+        # 6. Logout: depois de sair, as telas voltam a pedir login
+        self.client.post(reverse("logout"))
+        depois = self.client.get(reverse("vinculo_lista"))
+        self.assertRedirects(depois, f"{reverse('login')}?next={reverse('vinculo_lista')}")
