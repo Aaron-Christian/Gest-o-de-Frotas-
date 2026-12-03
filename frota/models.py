@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 class Veiculo(models.Model):
@@ -104,3 +105,44 @@ class Motorista(models.Model):
 
     def __str__(self):
         return f"{self.nome} ({self.matricula})"
+
+
+class Vinculo(models.Model):
+    class Situacao(models.TextChoices):
+        ATIVO = "ATIVO", "Ativo"
+        ENCERRADO = "ENCERRADO", "Encerrado"
+
+    veiculo = models.ForeignKey(
+        Veiculo,
+        on_delete=models.PROTECT,
+        related_name="vinculos",
+        verbose_name="veículo",
+    )
+    motorista = models.ForeignKey(
+        Motorista,
+        on_delete=models.PROTECT,
+        related_name="vinculos",
+        verbose_name="motorista",
+    )
+    data_inicio = models.DateField("data de início", default=timezone.localdate)
+    data_termino = models.DateField("data de término", null=True, blank=True)
+    situacao = models.CharField(
+        "situação",
+        max_length=10,
+        choices=Situacao.choices,
+        default=Situacao.ATIVO,
+    )
+
+    class Meta:
+        verbose_name = "vínculo"
+        verbose_name_plural = "vínculos"
+        ordering = ["-data_inicio", "-id"]
+
+    def __str__(self):
+        return f"{self.motorista.nome} - {self.veiculo.placa} ({self.get_situacao_display()})"
+
+    def encerrar(self):
+        """Desvincula sem apagar: registra a data de término e muda a situação."""
+        self.data_termino = timezone.localdate()
+        self.situacao = self.Situacao.ENCERRADO
+        self.save(update_fields=["data_termino", "situacao"])

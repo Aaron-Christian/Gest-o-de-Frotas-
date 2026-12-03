@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .forms import VeiculoForm
-from .models import Motorista, Veiculo
+from .models import Motorista, Veiculo, Vinculo
 
 
 class UsuarioLogadoTestCase(TestCase):
@@ -26,6 +26,8 @@ class AutenticacaoTests(TestCase):
             reverse("veiculo_criar"),
             reverse("motorista_lista"),
             reverse("motorista_criar"),
+            reverse("vinculo_lista"),
+            reverse("vinculo_criar"),
         ]
 
         for pagina in paginas:
@@ -288,3 +290,88 @@ class MotoristaFormTests(UsuarioLogadoTestCase):
         self.joao.refresh_from_db()
         self.assertEqual(self.joao.nome, "João Silva Santos")
         self.assertEqual(self.joao.categoria_cnh, Motorista.CategoriaCNH.B)
+
+
+class VinculoTests(UsuarioLogadoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.veiculo = Veiculo.objects.create(
+            placa="ABC1D23",
+            marca="Fiat",
+            modelo="Uno",
+            ano=2020,
+        )
+        self.carlos = Motorista.objects.create(
+            nome="Carlos Pereira",
+            cpf="333.333.333-33",
+            matricula="M003",
+            categoria_cnh=Motorista.CategoriaCNH.B,
+            tipo_transporte=Motorista.TipoTransporte.AMBOS,
+        )
+
+    def test_criar_vinculo(self):
+        resposta = self.client.post(
+            reverse("vinculo_criar"),
+            data={
+                "motorista": self.carlos.pk,
+                "veiculo": self.veiculo.pk,
+                "data_inicio": "2026-12-03",
+            },
+        )
+
+        self.assertRedirects(resposta, reverse("vinculo_lista"))
+        vinculo = Vinculo.objects.get()
+        self.assertEqual(vinculo.situacao, Vinculo.Situacao.ATIVO)
+        self.assertIsNone(vinculo.data_termino)
+
+    def test_listar_vinculos_com_busca(self):
+        Vinculo.objects.create(motorista=self.carlos, veiculo=self.veiculo)
+
+        resposta = self.client.get(reverse("vinculo_lista"), {"busca": "abc1"})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Carlos Pereira")
+
+        sem_resultado = self.client.get(reverse("vinculo_lista"), {"busca": "ZZZ"})
+        self.assertContains(sem_resultado, "Nenhum vínculo encontrado.")
+
+    def test_desvincular_mantem_historico(self):
+        vinculo = Vinculo.objects.create(motorista=self.carlos, veiculo=self.veiculo)
+
+        resposta = self.client.post(reverse("vinculo_desvincular", args=[vinculo.pk]))
+
+        self.assertRedirects(resposta, reverse("vinculo_lista"))
+        vinculo.refresh_from_db()
+        self.assertEqual(vinculo.situacao, Vinculo.Situacao.ENCERRADO)
+        self.assertIsNotNone(vinculo.data_termino)
+        self.assertEqual(Vinculo.objects.count(), 1)
+
+    def test_desvincular_so_aceita_post(self):
+        vinculo = Vinculo.objects.create(motorista=self.carlos, veiculo=self.veiculo)
+
+        resposta = self.client.get(reverse("vinculo_desvincular", args=[vinculo.pk]))
+
+        self.assertEqual(resposta.status_code, 405)
+        vinculo.refresh_from_db()
+        self.assertEqual(vinculo.situacao, Vinculo.Situacao.ATIVO)
+
+    def test_nao_inativa_motorista_com_vinculo_ativo(self):
+        Vinculo.objects.create(motorista=self.carlos, veiculo=self.veiculo)
+
+        resposta = self.client.post(
+            reverse("motorista_inativar", args=[self.carlos.pk]), follow=True
+        )
+
+        self.assertContains(resposta, "tem vínculo ativo")
+        self.carlos.refresh_from_db()
+        self.assertEqual(self.carlos.status, Motorista.Status.ATIVO)
+
+    def test_nao_inativa_veiculo_com_vinculo_ativo(self):
+        Vinculo.objects.create(motorista=self.carlos, veiculo=self.veiculo)
+
+        resposta = self.client.post(
+            reverse("veiculo_inativar", args=[self.veiculo.pk]), follow=True
+        )
+
+        self.assertContains(resposta, "tem vínculo ativo")
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.ATIVO)

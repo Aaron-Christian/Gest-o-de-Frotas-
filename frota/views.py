@@ -3,8 +3,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import MotoristaForm, VeiculoForm
-from .models import Motorista, Veiculo
+from .forms import MotoristaForm, VeiculoForm, VinculoForm
+from .models import Motorista, Veiculo, Vinculo
 
 
 def inicio(request):
@@ -87,6 +87,11 @@ def veiculo_inativar(request, pk):
 
     if veiculo.status == Veiculo.Status.INATIVO:
         messages.info(request, f"O veículo {veiculo.placa} já está inativo.")
+    elif veiculo.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists():
+        messages.error(
+            request,
+            f"O veículo {veiculo.placa} tem vínculo ativo. Desvincule os motoristas antes de inativar.",
+        )
     else:
         veiculo.status = Veiculo.Status.INATIVO
         veiculo.save(update_fields=["status"])
@@ -171,9 +176,76 @@ def motorista_inativar(request, pk):
 
     if motorista.status == Motorista.Status.INATIVO:
         messages.info(request, f"O motorista {motorista.nome} já está inativo.")
+    elif motorista.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists():
+        messages.error(
+            request,
+            f"O motorista {motorista.nome} tem vínculo ativo. Desvincule antes de inativar.",
+        )
     else:
         motorista.status = Motorista.Status.INATIVO
         motorista.save(update_fields=["status"])
         messages.success(request, f"Motorista {motorista.nome} inativado com sucesso.")
 
     return redirect("motorista_lista")
+
+
+def vinculo_lista(request):
+    vinculos = Vinculo.objects.select_related("motorista", "veiculo")
+    busca = request.GET.get("busca", "").strip()
+    situacao_atual = request.GET.get("situacao", "").strip()
+
+    if busca:
+        vinculos = vinculos.filter(
+            Q(motorista__nome__icontains=busca)
+            | Q(motorista__matricula__icontains=busca)
+            | Q(veiculo__placa__icontains=busca)
+        )
+
+    if situacao_atual in Vinculo.Situacao.values:
+        vinculos = vinculos.filter(situacao=situacao_atual)
+
+    contexto = {
+        "vinculos": vinculos,
+        "busca": busca,
+        "situacao_atual": situacao_atual,
+        "situacao_opcoes": Vinculo.Situacao.choices,
+    }
+    return render(request, "frota/vinculo_lista.html", contexto)
+
+
+def vinculo_criar(request):
+    if request.method == "POST":
+        form = VinculoForm(request.POST)
+        if form.is_valid():
+            vinculo = form.save()
+            messages.success(
+                request,
+                f"Motorista {vinculo.motorista.nome} vinculado ao veículo {vinculo.veiculo.placa}.",
+            )
+            return redirect("vinculo_lista")
+        messages.error(request, "Corrija os erros no formulário antes de salvar.")
+    else:
+        form = VinculoForm()
+
+    contexto = {
+        "form": form,
+        "titulo": "Novo vínculo",
+        "botao": "Vincular",
+    }
+    return render(request, "frota/vinculo_form.html", contexto)
+
+
+@require_POST
+def vinculo_desvincular(request, pk):
+    vinculo = get_object_or_404(Vinculo, pk=pk)
+
+    if vinculo.situacao == Vinculo.Situacao.ENCERRADO:
+        messages.info(request, "Este vínculo já está encerrado.")
+    else:
+        vinculo.encerrar()
+        messages.success(
+            request,
+            f"Motorista {vinculo.motorista.nome} desvinculado do veículo {vinculo.veiculo.placa}.",
+        )
+
+    return redirect("vinculo_lista")

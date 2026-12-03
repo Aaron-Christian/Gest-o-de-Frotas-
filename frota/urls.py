@@ -14,4 +14,7 @@ urlpatterns = [
     path("motoristas/<int:pk>/", views.motorista_detalhe, name="motorista_detalhe"),
     path("motoristas/<int:pk>/editar/", views.motorista_editar, name="motorista_editar"),
     path("motoristas/<int:pk>/inativar/", views.motorista_inativar, name="motorista_inativar"),
+    path("vinculos/", views.vinculo_lista, name="vinculo_lista"),
+    path("vinculos/novo/", views.vinculo_criar, name="vinculo_criar"),
+    path("vinculos/<int:pk>/desvincular/", views.vinculo_desvincular, name="vinculo_desvincular"),
 ]

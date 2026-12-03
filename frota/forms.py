@@ -2,7 +2,7 @@ import re
 
 from django import forms
 
-from .models import Motorista, Veiculo
+from .models import Motorista, Veiculo, Vinculo
 
 
 class VeiculoForm(forms.ModelForm):
@@ -109,7 +109,6 @@ class MotoristaForm(forms.ModelForm):
         numeros = re.sub(r"\D", "", self.cleaned_data["cpf"])
         if len(numeros) != 11:
             raise forms.ValidationError("O CPF deve ter 11 números.")
-
         cpf = f"{numeros[:3]}.{numeros[3:6]}.{numeros[6:9]}-{numeros[9:]}"
 
         consulta = Motorista.objects.filter(cpf=cpf)
@@ -127,3 +126,17 @@ class MotoristaForm(forms.ModelForm):
         if consulta.exists():
             raise forms.ValidationError("Já existe um motorista cadastrado com esta matrícula.")
         return matricula
+
+
+class VinculoForm(forms.ModelForm):
+    class Meta:
+        model = Vinculo
+        fields = ["motorista", "veiculo", "data_inicio"]
+        widgets = {
+            "data_inicio": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["motorista"].empty_label = "Selecione o motorista"
+        self.fields["veiculo"].empty_label = "Selecione o veículo"
