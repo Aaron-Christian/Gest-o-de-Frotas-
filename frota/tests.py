@@ -375,3 +375,79 @@ class VinculoTests(UsuarioLogadoTestCase):
         self.assertContains(resposta, "tem vínculo ativo")
         self.veiculo.refresh_from_db()
         self.assertEqual(self.veiculo.status, Veiculo.Status.ATIVO)
+
+
+class VinculoLimitesTests(UsuarioLogadoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.veiculo = Veiculo.objects.create(
+            placa="ABC1D23", marca="Fiat", modelo="Uno", ano=2020
+        )
+        self.outro_veiculo = Veiculo.objects.create(
+            placa="GHI4J56", marca="Toyota", modelo="Hilux", ano=2023
+        )
+        self.motoristas = [
+            Motorista.objects.create(
+                nome=f"Motorista {numero}",
+                cpf=f"{numero}{numero}{numero}.{numero}{numero}{numero}.{numero}{numero}{numero}-{numero}{numero}",
+                matricula=f"M00{numero}",
+                categoria_cnh=Motorista.CategoriaCNH.B,
+                tipo_transporte=Motorista.TipoTransporte.AMBOS,
+            )
+            for numero in range(1, 6)
+        ]
+
+    def vincular(self, motorista, veiculo):
+        return self.client.post(
+            reverse("vinculo_criar"),
+            data={
+                "motorista": motorista.pk,
+                "veiculo": veiculo.pk,
+                "data_inicio": "2026-12-03",
+            },
+        )
+
+    def test_t04_impedir_dois_vinculos_ativos_para_o_mesmo_motorista(self):
+        """T04: um motorista não pode ter dois vínculos ativos."""
+        motorista = self.motoristas[0]
+        Vinculo.objects.create(motorista=motorista, veiculo=self.veiculo)
+
+        resposta = self.vincular(motorista, self.outro_veiculo)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "já possui um vínculo ativo")
+        self.assertEqual(motorista.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).count(), 1)
+
+    def test_t05_impedir_mais_de_tres_motoristas_ativos_por_veiculo(self):
+        """T05: um veículo não pode ter mais de três motoristas ativos."""
+        for motorista in self.motoristas[:3]:
+            Vinculo.objects.create(motorista=motorista, veiculo=self.veiculo)
+
+        resposta = self.vincular(self.motoristas[3], self.veiculo)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "que é o limite")
+        self.assertEqual(self.veiculo.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).count(), 3)
+
+    def test_vinculo_encerrado_nao_conta_no_limite(self):
+        motorista = self.motoristas[0]
+        antigo = Vinculo.objects.create(motorista=motorista, veiculo=self.veiculo)
+        antigo.encerrar()
+
+        resposta = self.vincular(motorista, self.outro_veiculo)
+
+        self.assertRedirects(resposta, reverse("vinculo_lista"))
+        self.assertEqual(motorista.vinculos.count(), 2)
+
+    def test_desvincular_libera_vaga_no_veiculo(self):
+        vinculos = [
+            Vinculo.objects.create(motorista=motorista, veiculo=self.veiculo)
+            for motorista in self.motoristas[:3]
+        ]
+        vinculos[0].encerrar()
+
+        resposta = self.vincular(self.motoristas[3], self.veiculo)
+
+        self.assertRedirects(resposta, reverse("vinculo_lista"))
+        self.assertEqual(self.veiculo.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).count(), 3)
+        self.assertEqual(self.veiculo.vinculos.count(), 4)

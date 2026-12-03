@@ -4,6 +4,8 @@ from django import forms
 
 from .models import Motorista, Veiculo, Vinculo
 
+LIMITE_MOTORISTAS_POR_VEICULO = 3
+
 
 class VeiculoForm(forms.ModelForm):
     class Meta:
@@ -140,3 +142,26 @@ class VinculoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["motorista"].empty_label = "Selecione o motorista"
         self.fields["veiculo"].empty_label = "Selecione o veículo"
+
+    def clean(self):
+        dados = super().clean()
+        motorista = dados.get("motorista")
+        veiculo = dados.get("veiculo")
+
+        if motorista and motorista.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists():
+            self.add_error(
+                "motorista",
+                f"O motorista {motorista.nome} já possui um vínculo ativo. "
+                "Desvincule antes de criar um novo.",
+            )
+
+        if veiculo:
+            ativos = veiculo.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).count()
+            if ativos >= LIMITE_MOTORISTAS_POR_VEICULO:
+                self.add_error(
+                    "veiculo",
+                    f"O veículo {veiculo.placa} já possui "
+                    f"{LIMITE_MOTORISTAS_POR_VEICULO} motoristas vinculados, que é o limite.",
+                )
+
+        return dados
