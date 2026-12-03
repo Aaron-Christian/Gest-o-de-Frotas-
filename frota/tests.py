@@ -380,12 +380,8 @@ class VinculoTests(UsuarioLogadoTestCase):
 class VinculoLimitesTests(UsuarioLogadoTestCase):
     def setUp(self):
         super().setUp()
-        self.veiculo = Veiculo.objects.create(
-            placa="ABC1D23", marca="Fiat", modelo="Uno", ano=2020
-        )
-        self.outro_veiculo = Veiculo.objects.create(
-            placa="GHI4J56", marca="Toyota", modelo="Hilux", ano=2023
-        )
+        self.veiculo = Veiculo.objects.create(placa="ABC1D23", marca="Fiat", modelo="Uno", ano=2020)
+        self.outro_veiculo = Veiculo.objects.create(placa="GHI4J56", marca="Toyota", modelo="Hilux", ano=2023)
         self.motoristas = [
             Motorista.objects.create(
                 nome=f"Motorista {numero}",
@@ -400,11 +396,7 @@ class VinculoLimitesTests(UsuarioLogadoTestCase):
     def vincular(self, motorista, veiculo):
         return self.client.post(
             reverse("vinculo_criar"),
-            data={
-                "motorista": motorista.pk,
-                "veiculo": veiculo.pk,
-                "data_inicio": "2026-12-03",
-            },
+            data={"motorista": motorista.pk, "veiculo": veiculo.pk, "data_inicio": "2026-12-03"},
         )
 
     def test_t04_impedir_dois_vinculos_ativos_para_o_mesmo_motorista(self):
@@ -451,3 +443,65 @@ class VinculoLimitesTests(UsuarioLogadoTestCase):
         self.assertRedirects(resposta, reverse("vinculo_lista"))
         self.assertEqual(self.veiculo.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).count(), 3)
         self.assertEqual(self.veiculo.vinculos.count(), 4)
+
+
+class VinculoElegibilidadeTests(UsuarioLogadoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.veiculo = Veiculo.objects.create(
+            placa="ABC1D23", marca="Fiat", modelo="Uno", ano=2020
+        )
+        self.motorista = Motorista.objects.create(
+            nome="Carlos Pereira",
+            cpf="333.333.333-33",
+            matricula="M003",
+            categoria_cnh=Motorista.CategoriaCNH.B,
+            tipo_transporte=Motorista.TipoTransporte.AMBOS,
+        )
+
+    def vincular(self):
+        return self.client.post(
+            reverse("vinculo_criar"),
+            data={
+                "motorista": self.motorista.pk,
+                "veiculo": self.veiculo.pk,
+                "data_inicio": "2026-12-03",
+            },
+        )
+
+    def test_t06_impedir_vinculo_com_veiculo_em_manutencao(self):
+        """T06: veículo em manutenção não pode receber vínculo."""
+        self.veiculo.status = Veiculo.Status.EM_MANUTENCAO
+        self.veiculo.save()
+
+        resposta = self.vincular()
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "está em manutenção e não pode receber vínculos")
+        self.assertEqual(Vinculo.objects.count(), 0)
+
+    def test_impedir_vinculo_com_veiculo_inativo(self):
+        self.veiculo.status = Veiculo.Status.INATIVO
+        self.veiculo.save()
+
+        resposta = self.vincular()
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "está inativo e não pode receber vínculos")
+        self.assertEqual(Vinculo.objects.count(), 0)
+
+    def test_impedir_vinculo_com_motorista_inativo(self):
+        self.motorista.status = Motorista.Status.INATIVO
+        self.motorista.save()
+
+        resposta = self.vincular()
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "está inativo e não pode receber vínculos")
+        self.assertEqual(Vinculo.objects.count(), 0)
+
+    def test_vincular_motorista_e_veiculo_ativos(self):
+        resposta = self.vincular()
+
+        self.assertRedirects(resposta, reverse("vinculo_lista"))
+        self.assertEqual(Vinculo.objects.count(), 1)

@@ -111,6 +111,7 @@ class MotoristaForm(forms.ModelForm):
         numeros = re.sub(r"\D", "", self.cleaned_data["cpf"])
         if len(numeros) != 11:
             raise forms.ValidationError("O CPF deve ter 11 números.")
+
         cpf = f"{numeros[:3]}.{numeros[3:6]}.{numeros[6:9]}-{numeros[9:]}"
 
         consulta = Motorista.objects.filter(cpf=cpf)
@@ -148,14 +149,29 @@ class VinculoForm(forms.ModelForm):
         motorista = dados.get("motorista")
         veiculo = dados.get("veiculo")
 
-        if motorista and motorista.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists():
+        if motorista and motorista.status != Motorista.Status.ATIVO:
+            self.add_error(
+                "motorista",
+                f"O motorista {motorista.nome} está inativo e não pode receber vínculos.",
+            )
+        elif motorista and motorista.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists():
             self.add_error(
                 "motorista",
                 f"O motorista {motorista.nome} já possui um vínculo ativo. "
                 "Desvincule antes de criar um novo.",
             )
 
-        if veiculo:
+        if veiculo and veiculo.status == Veiculo.Status.EM_MANUTENCAO:
+            self.add_error(
+                "veiculo",
+                f"O veículo {veiculo.placa} está em manutenção e não pode receber vínculos.",
+            )
+        elif veiculo and veiculo.status != Veiculo.Status.ATIVO:
+            self.add_error(
+                "veiculo",
+                f"O veículo {veiculo.placa} está inativo e não pode receber vínculos.",
+            )
+        elif veiculo:
             ativos = veiculo.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).count()
             if ativos >= LIMITE_MOTORISTAS_POR_VEICULO:
                 self.add_error(
