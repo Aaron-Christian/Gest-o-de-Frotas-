@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import ManutencaoForm, MotoristaForm, VeiculoForm, VinculoForm
+from .forms import ManutencaoConclusaoForm, ManutencaoForm, MotoristaForm, VeiculoForm, VinculoForm
 from .models import Manutencao, Motorista, Veiculo, Vinculo
 
 
@@ -300,3 +300,40 @@ def manutencao_criar(request):
         "botao": "Abrir manutenção",
     }
     return render(request, "frota/manutencao_form.html", contexto)
+
+
+def manutencao_concluir(request, pk):
+    manutencao = get_object_or_404(Manutencao.objects.select_related("veiculo"), pk=pk)
+
+    if not manutencao.esta_aberta:
+        messages.info(request, "Esta manutenção já foi concluída.")
+        return redirect("manutencao_lista")
+
+    if request.method == "POST":
+        form = ManutencaoConclusaoForm(request.POST, manutencao=manutencao)
+        if form.is_valid():
+            concluiu = manutencao.concluir(
+                form.cleaned_data["data_conclusao"],
+                form.cleaned_data["custo"],
+            )
+            if not concluiu:
+                messages.info(request, "Esta manutenção já foi concluída.")
+            else:
+                status = manutencao.veiculo.get_status_display().lower()
+                messages.success(
+                    request,
+                    f"Manutenção do veículo {manutencao.veiculo.placa} concluída. "
+                    f"Status atual do veículo: {status}.",
+                )
+            return redirect("manutencao_lista")
+        messages.error(request, "Corrija os erros no formulário antes de salvar.")
+    else:
+        form = ManutencaoConclusaoForm(manutencao=manutencao)
+
+    contexto = {
+        "form": form,
+        "manutencao": manutencao,
+        "titulo": "Concluir manutenção",
+        "botao": "Concluir manutenção",
+    }
+    return render(request, "frota/manutencao_conclusao.html", contexto)

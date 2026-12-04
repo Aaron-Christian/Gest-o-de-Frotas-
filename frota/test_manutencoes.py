@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
@@ -11,7 +12,12 @@ from .tests import UsuarioLogadoTestCase
 class ManutencaoLoginTests(TestCase):
     def test_t09_telas_de_manutencao_exigem_login(self):
         """T09 para as telas de manutenção: sem login, vai para a tela de login."""
-        for pagina in [reverse("manutencao_lista"), reverse("manutencao_criar")]:
+        paginas = [
+            reverse("manutencao_lista"),
+            reverse("manutencao_criar"),
+            reverse("manutencao_concluir", args=[1]),
+        ]
+        for pagina in paginas:
             with self.subTest(pagina=pagina):
                 resposta = self.client.get(pagina)
                 self.assertRedirects(resposta, f"{reverse('login')}?next={pagina}")
@@ -196,3 +202,163 @@ class ManutencaoListaTests(UsuarioLogadoTestCase):
         resposta = self.client.get(url)
 
         self.assertRedirects(resposta, f"{reverse('login')}?next={url}")
+
+
+class ManutencaoConclusaoTests(UsuarioLogadoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.veiculo = Veiculo.objects.create(
+            placa="ABC1D23", marca="Fiat", modelo="Uno", ano=2020
+        )
+        self.manutencao = self.abrir_manutencao()
+
+    def abrir_manutencao(self, descricao="Troca de óleo", custo="200.00"):
+        self.client.post(
+            reverse("manutencao_criar"),
+            data={
+                "veiculo": self.veiculo.pk,
+                "tipo": Manutencao.Tipo.PREVENTIVA,
+                "descricao": descricao,
+                "data_abertura": "2026-12-04",
+                "custo": custo,
+            },
+        )
+        return Manutencao.objects.latest("id")
+
+    def concluir(self, manutencao=None, **extra):
+        manutencao = manutencao or self.manutencao
+        dados = {"data_conclusao": "2026-12-05", "custo": "250.00"}
+        dados.update(extra)
+        return self.client.post(
+            reverse("manutencao_concluir", args=[manutencao.pk]), data=dados
+        )
+
+    def test_t08_concluir_manutencao_volta_veiculo_para_ativo(self):
+        """T08: ao concluir a última manutenção aberta, o veículo volta para Ativo."""
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.EM_MANUTENCAO)
+
+        resposta = self.concluir()
+
+        self.assertRedirects(resposta, reverse("manutencao_lista"))
+        self.manutencao.refresh_from_db()
+        self.assertEqual(self.manutencao.status, Manutencao.Status.CONCLUIDA)
+        self.assertEqual(str(self.manutencao.data_conclusao), "2026-12-05")
+        self.assertEqual(self.manutencao.custo, Decimal("250.00"))
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.ATIVO)
+
+    def test_tela_de_conclusao_abre_com_custo_da_abertura(self):
+        resposta = self.client.get(reverse("manutencao_concluir", args=[self.manutencao.pk]))
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Concluir manutenção")
+        self.assertContains(resposta, 'value="200.00"')
+        self.assertContains(resposta, "csrfmiddlewaretoken")
+
+    def test_lista_mostra_concluir_so_para_abertas(self):
+        url_concluir = reverse("manutencao_concluir", args=[self.manutencao.pk])
+        self.assertContains(self.client.get(reverse("manutencao_lista")), url_concluir)
+
+        self.concluir()
+
+        self.assertNotContains(self.client.get(reverse("manutencao_lista")), url_concluir)
+
+    def test_nao_concluir_duas_vezes(self):
+        self.concluir()
+
+        resposta = self.concluir(data_conclusao="2026-12-10", custo="999.00")
+        self.assertRedirects(resposta, reverse("manutencao_lista"))
+        self.manutencao.refresh_from_db()
+        self.assertEqual(str(self.manutencao.data_conclusao), "2026-12-05")
+        self.assertEqual(self.manutencao.custo, Decimal("250.00"))
+
+        pagina = self.client.get(reverse("manutencao_concluir", args=[self.manutencao.pk]), follow=True)
+        self.assertContains(pagina, "Esta manutenção já foi concluída.")
+
+    def test_metodo_concluir_retorna_false_na_segunda_vez(self):
+        self.assertTrue(self.manutencao.concluir(date(2026, 12, 5)))
+        self.assertFalse(self.manutencao.concluir(date(2026, 12, 6)))
+        self.manutencao.refresh_from_db()
+        self.assertEqual(str(self.manutencao.data_conclusao), "2026-12-05")
+
+    def test_rejeitar_conclusao_antes_da_abertura(self):
+        resposta = self.concluir(data_conclusao="2026-12-03")
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "não pode ser anterior à data de abertura")
+        self.manutencao.refresh_from_db()
+        self.assertEqual(self.manutencao.status, Manutencao.Status.ABERTA)
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.EM_MANUTENCAO)
+
+    def test_concluir_no_mesmo_dia_da_abertura(self):
+        self.concluir(data_conclusao="2026-12-04")
+
+        self.manutencao.refresh_from_db()
+        self.assertEqual(self.manutencao.status, Manutencao.Status.CONCLUIDA)
+
+    def test_rejeitar_custo_negativo_na_conclusao(self):
+        resposta = self.concluir(custo="-1.00")
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "O custo informado não pode ser negativo.")
+        self.manutencao.refresh_from_db()
+        self.assertEqual(self.manutencao.status, Manutencao.Status.ABERTA)
+
+    def test_rejeitar_sem_data_de_conclusao(self):
+        resposta = self.concluir(data_conclusao="")
+
+        self.assertEqual(resposta.status_code, 200)
+        self.manutencao.refresh_from_db()
+        self.assertEqual(self.manutencao.status, Manutencao.Status.ABERTA)
+
+    def test_veiculo_continua_em_manutencao_se_houver_outra_aberta(self):
+        segunda = self.abrir_manutencao(descricao="Troca de pneus")
+
+        self.concluir()
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.EM_MANUTENCAO)
+
+        self.concluir(manutencao=segunda)
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.ATIVO)
+
+    def test_veiculo_inativado_continua_inativo_apos_conclusao(self):
+        self.client.post(reverse("veiculo_inativar", args=[self.veiculo.pk]))
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.INATIVO)
+
+        self.concluir()
+
+        self.manutencao.refresh_from_db()
+        self.assertEqual(self.manutencao.status, Manutencao.Status.CONCLUIDA)
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.INATIVO)
+
+    def test_reativar_veiculo_com_manutencao_aberta_volta_para_em_manutencao(self):
+        self.client.post(reverse("veiculo_inativar", args=[self.veiculo.pk]))
+
+        self.client.post(
+            reverse("veiculo_editar", args=[self.veiculo.pk]),
+            data={
+                "marca": "Fiat",
+                "modelo": "Uno",
+                "ano": 2020,
+                "placa": "ABC1D23",
+                "status": Veiculo.Status.ATIVO,
+            },
+        )
+
+        self.veiculo.refresh_from_db()
+        self.assertEqual(self.veiculo.status, Veiculo.Status.EM_MANUTENCAO)
+
+    def test_concluir_sem_login_vai_para_login(self):
+        self.client.logout()
+        url = reverse("manutencao_concluir", args=[self.manutencao.pk])
+
+        resposta = self.client.post(url, data={"data_conclusao": "2026-12-05"})
+
+        self.assertRedirects(resposta, f"{reverse('login')}?next={url}")
+        self.manutencao.refresh_from_db()
+        self.assertEqual(self.manutencao.status, Manutencao.Status.ABERTA)

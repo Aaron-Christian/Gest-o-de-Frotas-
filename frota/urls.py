@@ -19,4 +19,5 @@ urlpatterns = [
     path("vinculos/<int:pk>/desvincular/", views.vinculo_desvincular, name="vinculo_desvincular"),
     path("manutencoes/", views.manutencao_lista, name="manutencao_lista"),
     path("manutencoes/nova/", views.manutencao_criar, name="manutencao_criar"),
+    path("manutencoes/<int:pk>/concluir/", views.manutencao_concluir, name="manutencao_concluir"),
 ]

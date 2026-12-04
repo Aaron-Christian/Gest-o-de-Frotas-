@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 
@@ -199,3 +199,38 @@ class Manutencao(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()} - {self.veiculo.placa} ({self.get_status_display()})"
+
+    @property
+    def esta_aberta(self):
+        return self.status == self.Status.ABERTA
+
+    def concluir(self, data_conclusao, custo=None):
+        """Conclui a manutenção e, se era a última aberta, devolve o veículo para Ativo.
+
+        Retorna False se a manutenção já estava concluída (não conclui duas vezes).
+        Tudo acontece numa transação: ou muda a manutenção e o veículo, ou não muda nada.
+        """
+        with transaction.atomic():
+            # Só atualiza se ainda estiver Aberta: protege contra dois cliques/abas ao mesmo tempo.
+            atualizadas = Manutencao.objects.filter(
+                pk=self.pk, status=self.Status.ABERTA
+            ).update(
+                status=self.Status.CONCLUIDA,
+                data_conclusao=data_conclusao,
+                custo=custo,
+            )
+            if atualizadas == 0:
+                return False
+
+            self.status = self.Status.CONCLUIDA
+            self.data_conclusao = data_conclusao
+            self.custo = custo
+
+            veiculo = Veiculo.objects.select_for_update().get(pk=self.veiculo_id)
+            ainda_abertas = veiculo.manutencoes.filter(status=self.Status.ABERTA).exists()
+            # Inativado administrativamente continua Inativo.
+            if not ainda_abertas and veiculo.status == Veiculo.Status.EM_MANUTENCAO:
+                veiculo.status = Veiculo.Status.ATIVO
+                veiculo.save(update_fields=["status"])
+            self.veiculo = veiculo
+        return True

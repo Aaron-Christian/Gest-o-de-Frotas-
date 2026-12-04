@@ -53,6 +53,7 @@
                 <th>Conclusão</th>
                 <th>Status</th>
                 <th>Custo</th>
+                <th>Ações</th>
             </tr>
         </thead>
         <tbody>
@@ -76,10 +77,17 @@
                     <td>
                         {% if manutencao.custo is not None %}R$ {{ manutencao.custo|floatformat:"2g" }}{% else %}-{% endif %}
                     </td>
+                    <td class="acoes">
+                        {% if manutencao.status == "ABERTA" %}
+                            <a href="{% url 'manutencao_concluir' manutencao.pk %}" class="btn btn-primario btn-pequeno">Concluir</a>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
                 </tr>
             {% empty %}
                 <tr>
-                    <td colspan="7" class="vazio">Nenhuma manutenção encontrada.</td>
+                    <td colspan="8" class="vazio">Nenhuma manutenção encontrada.</td>
                 </tr>
             {% endfor %}
         </tbody>

@@ -2,6 +2,7 @@ import re
 
 from django import forms
 from django.db import transaction
+from django.utils import timezone
 
 from .models import Manutencao, Motorista, Veiculo, Vinculo
 
@@ -82,6 +83,13 @@ class VeiculoForm(forms.ModelForm):
             raise forms.ValidationError(
                 "O status 'Em manutenção' só pode ser definido ao abrir uma manutenção."
             )
+        if (
+            status == Veiculo.Status.ATIVO
+            and self.instance.pk
+            and self.instance.manutencoes.filter(status=Manutencao.Status.ABERTA).exists()
+        ):
+            # Reativar um veículo que ainda tem manutenção aberta: ele volta para Em manutenção.
+            return Veiculo.Status.EM_MANUTENCAO
         return status
 
 
@@ -243,3 +251,48 @@ class ManutencaoForm(forms.ModelForm):
                 veiculo.status = Veiculo.Status.EM_MANUTENCAO
                 veiculo.save(update_fields=["status"])
         return manutencao
+
+
+class ManutencaoConclusaoForm(forms.Form):
+    """Conclusão de manutenção (tela 09): data de conclusão e custo final."""
+
+    data_conclusao = forms.DateField(
+        label="Data de conclusão",
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+    custo = forms.DecimalField(
+        label="Custo",
+        max_digits=10,
+        decimal_places=2,
+        required=False,
+        widget=forms.NumberInput(attrs={"step": "0.01", "placeholder": "Ex.: 350.00"}),
+        help_text="Opcional. Se já foi informado na abertura, confira ou ajuste o valor final.",
+    )
+
+    def __init__(self, *args, manutencao, **kwargs):
+        self.manutencao = manutencao
+        kwargs.setdefault(
+            "initial",
+            {"data_conclusao": timezone.localdate(), "custo": manutencao.custo},
+        )
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        dados = super().clean()
+        data_conclusao = dados.get("data_conclusao")
+        custo = dados.get("custo")
+
+        if not self.manutencao.esta_aberta:
+            raise forms.ValidationError("Esta manutenção já foi concluída.")
+
+        if data_conclusao and data_conclusao < self.manutencao.data_abertura:
+            self.add_error(
+                "data_conclusao",
+                "A data de conclusão não pode ser anterior à data de abertura "
+                f"({self.manutencao.data_abertura:%d/%m/%Y}).",
+            )
+
+        if custo is not None and custo < 0:
+            self.add_error("custo", "O custo informado não pode ser negativo.")
+
+        return dados
