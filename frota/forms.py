@@ -90,6 +90,16 @@ class VeiculoForm(forms.ModelForm):
         ):
             # Reativar um veículo que ainda tem manutenção aberta: ele volta para Em manutenção.
             return Veiculo.Status.EM_MANUTENCAO
+        if (
+            status == Veiculo.Status.INATIVO
+            and self.instance.pk
+            and self.instance.status != Veiculo.Status.INATIVO
+            and self.instance.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists()
+        ):
+            # Mesma regra do botão Inativar: com vínculo ativo, não inativa.
+            raise forms.ValidationError(
+                "O veículo tem vínculo ativo. Desvincule os motoristas antes de inativar."
+            )
         return status
 
 
@@ -138,6 +148,20 @@ class MotoristaForm(forms.ModelForm):
         if consulta.exists():
             raise forms.ValidationError("Já existe um motorista cadastrado com esta matrícula.")
         return matricula
+
+    def clean_status(self):
+        status = self.cleaned_data["status"]
+        if (
+            status == Motorista.Status.INATIVO
+            and self.instance.pk
+            and self.instance.status != Motorista.Status.INATIVO
+            and self.instance.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists()
+        ):
+            # Mesma regra do botão Inativar: com vínculo ativo, não inativa.
+            raise forms.ValidationError(
+                "O motorista tem vínculo ativo. Desvincule antes de inativar."
+            )
+        return status
 
 
 class VinculoForm(forms.ModelForm):
