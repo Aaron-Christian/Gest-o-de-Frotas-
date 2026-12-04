@@ -3,8 +3,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import MotoristaForm, VeiculoForm, VinculoForm
-from .models import Motorista, Veiculo, Vinculo
+from .forms import ManutencaoForm, MotoristaForm, VeiculoForm, VinculoForm
+from .models import Manutencao, Motorista, Veiculo, Vinculo
 
 
 def inicio(request):
@@ -249,3 +249,54 @@ def vinculo_desvincular(request, pk):
         )
 
     return redirect("vinculo_lista")
+
+
+def manutencao_lista(request):
+    manutencoes = Manutencao.objects.select_related("veiculo")
+    busca = request.GET.get("busca", "").strip()
+    status_atual = request.GET.get("status", "").strip()
+    tipo_atual = request.GET.get("tipo", "").strip()
+
+    if busca:
+        manutencoes = manutencoes.filter(
+            Q(veiculo__placa__icontains=busca) | Q(descricao__icontains=busca)
+        )
+
+    if status_atual in Manutencao.Status.values:
+        manutencoes = manutencoes.filter(status=status_atual)
+
+    if tipo_atual in Manutencao.Tipo.values:
+        manutencoes = manutencoes.filter(tipo=tipo_atual)
+
+    contexto = {
+        "manutencoes": manutencoes,
+        "busca": busca,
+        "status_atual": status_atual,
+        "tipo_atual": tipo_atual,
+        "status_opcoes": Manutencao.Status.choices,
+        "tipo_opcoes": Manutencao.Tipo.choices,
+    }
+    return render(request, "frota/manutencao_lista.html", contexto)
+
+
+def manutencao_criar(request):
+    if request.method == "POST":
+        form = ManutencaoForm(request.POST)
+        if form.is_valid():
+            manutencao = form.save()
+            messages.success(
+                request,
+                f"Manutenção {manutencao.get_tipo_display().lower()} aberta para o veículo "
+                f"{manutencao.veiculo.placa}. O veículo agora está em manutenção.",
+            )
+            return redirect("manutencao_lista")
+        messages.error(request, "Corrija os erros no formulário antes de salvar.")
+    else:
+        form = ManutencaoForm()
+
+    contexto = {
+        "form": form,
+        "titulo": "Abrir manutenção",
+        "botao": "Abrir manutenção",
+    }
+    return render(request, "frota/manutencao_form.html", contexto)

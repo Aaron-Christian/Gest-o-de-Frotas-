@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Manutenções • Gestão de Frotas{% endblock %}
+{% block page_title %}Manutenções{% endblock %}
+
+{% block content %}
+<div class="painel">
+    <div class="cabecalho-secao">
+        <h2>Manutenções e histórico</h2>
+        <a href="{% url 'manutencao_criar' %}" class="btn btn-primario">+ Abrir manutenção</a>
+    </div>
+
+    <form method="get" class="filtros">
+        <input
+            type="text"
+            name="busca"
+            value="{{ busca }}"
+            placeholder="Buscar por placa ou descrição..."
+        >
+
+        <select name="tipo">
+            <option value="">Todos os tipos</option>
+            {% for valor, rotulo in tipo_opcoes %}
+                <option value="{{ valor }}" {% if tipo_atual == valor %}selected{% endif %}>
+                    {{ rotulo }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <select name="status">
+            <option value="">Todos os status</option>
+            {% for valor, rotulo in status_opcoes %}
+                <option value="{{ valor }}" {% if status_atual == valor %}selected{% endif %}>
+                    {{ rotulo }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit" class="btn btn-primario">Filtrar</button>
+
+        {% if busca or tipo_atual or status_atual %}
+            <a href="{% url 'manutencao_lista' %}" class="btn btn-secundario">Limpar</a>
+        {% endif %}
+    </form>
+
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Veículo</th>
+                <th>Tipo</th>
+                <th>Descrição</th>
+                <th>Abertura</th>
+                <th>Conclusão</th>
+                <th>Status</th>
+                <th>Custo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for manutencao in manutencoes %}
+                <tr>
+                    <td>
+                        <strong>{{ manutencao.veiculo.placa }}</strong>
+                        <br>{{ manutencao.veiculo.marca }} {{ manutencao.veiculo.modelo }}
+                    </td>
+                    <td>{{ manutencao.get_tipo_display }}</td>
+                    <td>{{ manutencao.descricao }}</td>
+                    <td>{{ manutencao.data_abertura|date:"d/m/Y" }}</td>
+                    <td>{{ manutencao.data_conclusao|date:"d/m/Y"|default:"-" }}</td>
+                    <td>
+                        {% if manutencao.status == "ABERTA" %}
+                            <span class="badge badge-em_manutencao">{{ manutencao.get_status_display }}</span>
+                        {% else %}
+                            <span class="badge badge-ativo">{{ manutencao.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if manutencao.custo is not None %}R$ {{ manutencao.custo|floatformat:"2g" }}{% else %}-{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="7" class="vazio">Nenhuma manutenção encontrada.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -146,3 +146,56 @@ class Vinculo(models.Model):
         self.data_termino = timezone.localdate()
         self.situacao = self.Situacao.ENCERRADO
         self.save(update_fields=["data_termino", "situacao"])
+
+
+class Manutencao(models.Model):
+    class Tipo(models.TextChoices):
+        PREVENTIVA = "PREVENTIVA", "Preventiva"
+        CORRETIVA = "CORRETIVA", "Corretiva"
+
+    class Status(models.TextChoices):
+        ABERTA = "ABERTA", "Aberta"
+        CONCLUIDA = "CONCLUIDA", "Concluída"
+
+    veiculo = models.ForeignKey(
+        Veiculo,
+        on_delete=models.PROTECT,
+        related_name="manutencoes",
+        verbose_name="veículo",
+    )
+    tipo = models.CharField("tipo", max_length=10, choices=Tipo.choices)
+    descricao = models.TextField("descrição")
+    data_abertura = models.DateField("data de abertura", default=timezone.localdate)
+    status = models.CharField(
+        "status",
+        max_length=10,
+        choices=Status.choices,
+        default=Status.ABERTA,
+    )
+    data_conclusao = models.DateField("data de conclusão", null=True, blank=True)
+    custo = models.DecimalField(
+        "custo",
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = "manutenção"
+        verbose_name_plural = "manutenções"
+        ordering = ["-data_abertura", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(custo__isnull=True) | models.Q(custo__gte=0),
+                name="manutencao_custo_nao_negativo",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(data_conclusao__isnull=True)
+                | models.Q(data_conclusao__gte=models.F("data_abertura")),
+                name="manutencao_conclusao_nao_antes_da_abertura",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} - {self.veiculo.placa} ({self.get_status_display()})"

@@ -1,8 +1,9 @@
 import re
 
 from django import forms
+from django.db import transaction
 
-from .models import Motorista, Veiculo, Vinculo
+from .models import Manutencao, Motorista, Veiculo, Vinculo
 
 LIMITE_MOTORISTAS_POR_VEICULO = 3
 
@@ -181,3 +182,64 @@ class VinculoForm(forms.ModelForm):
                 )
 
         return dados
+
+
+class ManutencaoForm(forms.ModelForm):
+    """Abertura de manutenção.
+
+    A conclusão (status, data de conclusão) fica de fora: ela tem tela própria (tela 09).
+    """
+
+    class Meta:
+        model = Manutencao
+        fields = ["veiculo", "tipo", "descricao", "data_abertura", "custo"]
+        widgets = {
+            "descricao": forms.Textarea(
+                attrs={"rows": 3, "placeholder": "Ex.: Troca de óleo e filtros"}
+            ),
+            "data_abertura": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "custo": forms.NumberInput(attrs={"step": "0.01", "placeholder": "Ex.: 350.00"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["veiculo"].empty_label = "Selecione o veículo"
+        self.fields["tipo"].choices = [("", "Selecione o tipo")] + list(Manutencao.Tipo.choices)
+        self.fields["custo"].help_text = "Opcional. Pode ser informado agora ou na conclusão."
+
+    def clean_descricao(self):
+        descricao = " ".join(self.cleaned_data["descricao"].split())
+        if len(descricao) < 3:
+            raise forms.ValidationError("Descreva o serviço ou o problema.")
+        return descricao
+
+    def clean(self):
+        dados = super().clean()
+        veiculo = dados.get("veiculo")
+        custo = dados.get("custo")
+
+        if veiculo and veiculo.status == Veiculo.Status.INATIVO:
+            self.add_error(
+                "veiculo",
+                f"O veículo {veiculo.placa} está inativo e não pode receber manutenção.",
+            )
+
+        if custo is not None and custo < 0:
+            self.add_error("custo", "O custo informado não pode ser negativo.")
+
+        return dados
+
+    def save(self, commit=True):
+        """Abre a manutenção e coloca o veículo em 'Em manutenção' na mesma transação."""
+        manutencao = super().save(commit=False)
+        manutencao.status = Manutencao.Status.ABERTA
+        if not commit:
+            return manutencao
+
+        with transaction.atomic():
+            manutencao.save()
+            veiculo = manutencao.veiculo
+            if veiculo.status != Veiculo.Status.EM_MANUTENCAO:
+                veiculo.status = Veiculo.Status.EM_MANUTENCAO
+                veiculo.save(update_fields=["status"])
+        return manutencao

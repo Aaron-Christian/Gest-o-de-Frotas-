@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Motorista, Veiculo, Vinculo
+from .models import Manutencao, Motorista, Veiculo, Vinculo
 
 
 @admin.register(Veiculo)
@@ -22,3 +22,10 @@ class VinculoAdmin(admin.ModelAdmin):
     list_display = ("motorista", "veiculo", "data_inicio", "data_termino", "situacao")
     list_filter = ("situacao",)
     search_fields = ("motorista__nome", "motorista__matricula", "veiculo__placa")
+
+
+@admin.register(Manutencao)
+class ManutencaoAdmin(admin.ModelAdmin):
+    list_display = ("veiculo", "tipo", "data_abertura", "data_conclusao", "status", "custo")
+    list_filter = ("status", "tipo")
+    search_fields = ("veiculo__placa", "descricao")
