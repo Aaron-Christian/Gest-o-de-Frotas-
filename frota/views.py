@@ -1,5 +1,8 @@
+from decimal import Decimal
+
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, DecimalField, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -7,8 +10,36 @@ from .forms import ManutencaoConclusaoForm, ManutencaoForm, MotoristaForm, Veicu
 from .models import Manutencao, Motorista, Veiculo, Vinculo
 
 
+def calcular_indicadores():
+    """Calcula os seis indicadores do painel com consultas do ORM (uma por tabela)."""
+    veiculos = Veiculo.objects.aggregate(
+        total=Count("id"),
+        ativos=Count("id", filter=Q(status=Veiculo.Status.ATIVO)),
+        em_manutencao=Count("id", filter=Q(status=Veiculo.Status.EM_MANUTENCAO)),
+    )
+    motoristas_ativos = Motorista.objects.filter(status=Motorista.Status.ATIVO).count()
+    manutencoes = Manutencao.objects.aggregate(
+        abertas=Count("id", filter=Q(status=Manutencao.Status.ABERTA)),
+        custo_concluidas=Coalesce(
+            Sum("custo", filter=Q(status=Manutencao.Status.CONCLUIDA)),
+            Value(Decimal("0.00")),
+            output_field=DecimalField(max_digits=12, decimal_places=2),
+        ),
+    )
+
+    return {
+        "total_veiculos": veiculos["total"],
+        "veiculos_ativos": veiculos["ativos"],
+        "veiculos_em_manutencao": veiculos["em_manutencao"],
+        "motoristas_ativos": motoristas_ativos,
+        "manutencoes_abertas": manutencoes["abertas"],
+        "custo_manutencoes_concluidas": manutencoes["custo_concluidas"],
+    }
+
+
 def inicio(request):
-    return redirect("veiculo_lista")
+    """Tela 02 - Painel inicial com os indicadores da frota e das manutenções."""
+    return render(request, "frota/painel.html", {"indicadores": calcular_indicadores()})
 
 
 def veiculo_lista(request):

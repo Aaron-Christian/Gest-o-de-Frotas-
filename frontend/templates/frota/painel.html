@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Painel • Gestão de Frotas{% endblock %}
+{% block page_title %}Painel inicial{% endblock %}
+
+{% block content %}
+<div class="painel">
+    <div class="cabecalho-secao">
+        <h2>Visão geral da frota</h2>
+        <a href="{% url 'manutencao_criar' %}" class="btn btn-primario">+ Abrir manutenção</a>
+    </div>
+
+    <section class="secao-indicadores">
+        <h3>Indicadores da frota</h3>
+        <div class="indicadores-grid">
+            <a href="{% url 'veiculo_lista' %}" class="indicador" id="total-veiculos">
+                <span class="indicador-rotulo">Veículos cadastrados</span>
+                <strong class="indicador-valor">{{ indicadores.total_veiculos }}</strong>
+            </a>
+            <a href="{% url 'veiculo_lista' %}?status=ATIVO" class="indicador indicador-ativo" id="veiculos-ativos">
+                <span class="indicador-rotulo">Veículos ativos</span>
+                <strong class="indicador-valor">{{ indicadores.veiculos_ativos }}</strong>
+            </a>
+            <a href="{% url 'veiculo_lista' %}?status=EM_MANUTENCAO" class="indicador indicador-manutencao" id="veiculos-em-manutencao">
+                <span class="indicador-rotulo">Veículos em manutenção</span>
+                <strong class="indicador-valor">{{ indicadores.veiculos_em_manutencao }}</strong>
+            </a>
+            <a href="{% url 'motorista_lista' %}?status=ATIVO" class="indicador indicador-ativo" id="motoristas-ativos">
+                <span class="indicador-rotulo">Motoristas ativos</span>
+                <strong class="indicador-valor">{{ indicadores.motoristas_ativos }}</strong>
+            </a>
+        </div>
+    </section>
+
+    <section class="secao-indicadores">
+        <h3>Indicadores de manutenção</h3>
+        <div class="indicadores-grid">
+            <a href="{% url 'manutencao_lista' %}?status=ABERTA" class="indicador indicador-manutencao" id="manutencoes-abertas">
+                <span class="indicador-rotulo">Manutenções abertas</span>
+                <strong class="indicador-valor">{{ indicadores.manutencoes_abertas }}</strong>
+            </a>
+            <a href="{% url 'manutencao_lista' %}?status=CONCLUIDA" class="indicador indicador-ativo" id="custo-concluidas">
+                <span class="indicador-rotulo">Custo das manutenções concluídas</span>
+                <strong class="indicador-valor">R$ {{ indicadores.custo_manutencoes_concluidas|floatformat:"2g" }}</strong>
+            </a>
+        </div>
+    </section>
+</div>
+{% endblock %}
