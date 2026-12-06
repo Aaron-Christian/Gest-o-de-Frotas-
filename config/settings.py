@@ -12,6 +12,8 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 
+from config.ambiente import carregar_configuracao
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -20,12 +22,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-2g@d#ewhvhv1x46toaz8jx8$2dmqjv37mael-syf*5-=^1d&kl'
+_AMBIENTE = carregar_configuracao(BASE_DIR)
+SECRET_KEY = _AMBIENTE['SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = _AMBIENTE['DEBUG']
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = _AMBIENTE['ALLOWED_HOSTS']
 
 
 # Application definition

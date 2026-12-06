@@ -1,3 +1,4 @@
+
 # Gestão de Frotas
 
 Sistema web de gestão de frotas corporativas feito com **Python e Django** (Django Templates, sem API REST).
@@ -49,8 +50,40 @@ pip install -r requirements.txt
 
 ## Configuração
 
-Esta versão usa as configurações padrão de `config/settings.py` e **não lê variáveis de ambiente**;
-por isso não há arquivo `.env.example` (ele só é necessário quando existem variáveis de ambiente).
+As configurações sensíveis vêm de variáveis de ambiente (nada secreto fica no código nem no Git).
+Copie o arquivo de exemplo e ajuste:
+
+```bash
+cp .env.example .env          # Windows (PowerShell): copy .env.example .env
+```
+
+| Variável | Para que serve | Padrão |
+|---|---|---|
+| `DJANGO_DEBUG` | `True` liga o modo de desenvolvimento (serve o CSS e mostra erros detalhados) | desligado |
+| `DJANGO_SECRET_KEY` | Chave secreta do Django. Obrigatória com o debug desligado | vazia |
+| `DJANGO_ALLOWED_HOSTS` | Hosts permitidos, separados por vírgula | `127.0.0.1,localhost` |
+
+- O `.env.example` já vem com `DJANGO_DEBUG=True` para rodar localmente. Com debug ligado e chave vazia, o
+  sistema usa uma chave de desenvolvimento (somente para testes locais).
+- Com o debug **desligado**, a aplicação não inicia sem `DJANGO_SECRET_KEY`. Gere uma chave nova com:
+
+  ```bash
+  python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+  ```
+
+- Em vez do arquivo `.env`, você pode definir as variáveis no terminal (têm prioridade sobre o arquivo):
+
+  ```powershell
+  $env:DJANGO_DEBUG="True"                  # Windows (PowerShell), vale só para esta janela
+  $env:DJANGO_SECRET_KEY="cole-a-chave-aqui"
+  ```
+
+  ```bash
+  export DJANGO_DEBUG=True                  # Linux / macOS
+  export DJANGO_SECRET_KEY="cole-a-chave-aqui"
+  ```
+
+O arquivo `.env` está no `.gitignore`: nunca envie chaves reais ao repositório.
 
 ## Banco de dados e usuário
 
@@ -104,7 +137,7 @@ Os testes cobrem os cenários T01 a T10 do desafio:
 ## Estrutura do projeto
 
 ```
-config/               configurações do projeto Django (settings, urls)
+config/               configurações do projeto Django (settings, urls, ambiente.py lê o .env)
 frota/                aplicação: models, forms, views, urls, regras do relatório e testes
   management/commands/carregar_exemplos.py   carga dos dados de exemplo
   relatorios.py       filtros e colunas do relatório, usados pela tela e pelo CSV
@@ -129,7 +162,8 @@ docs/evidencias/      prints das telas
   mesmos filtros e colunas da tela, separador `;`, UTF-8 com BOM (acentos corretos no Excel em português),
   datas `dd/mm/aaaa` e custo com vírgula.
 - **Dados padronizados:** CPF no formato `000.000.000-00` e matrícula em maiúsculas.
-- **Segurança:** `LoginRequiredMiddleware` protege todas as páginas; formulários usam CSRF e validação no servidor;
+- **Segurança:** a chave secreta, o `DEBUG` e os hosts permitidos vêm de variáveis de ambiente (`config/ambiente.py`);
+  `LoginRequiredMiddleware` protege todas as páginas; formulários usam CSRF e validação no servidor;
   ações que alteram dados (inativar, desvincular, sair) aceitam apenas POST.
 
 ## Git
