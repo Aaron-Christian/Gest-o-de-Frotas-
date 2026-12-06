@@ -420,3 +420,30 @@ body {
         grid-template-columns: 1fr;
     }
 }
+
+.filtros-relatorio {
+    align-items: flex-end;
+}
+
+.campo-filtro {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.campo-filtro label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.acoes-filtro {
+    display: flex;
+    gap: 8px;
+}
+
+.resumo-relatorio {
+    font-size: 14px;
+    color: #4b5563;
+    margin-bottom: 14px;
+}

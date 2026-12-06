@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Relatório de manutenções • Gestão de Frotas{% endblock %}
+{% block page_title %}Relatório de manutenções{% endblock %}
+
+{% block content %}
+<div class="painel">
+    <div class="cabecalho-secao">
+        <h2>Relatório de manutenções</h2>
+    </div>
+
+    <form method="get" class="filtros filtros-relatorio">
+        {% for field in form %}
+            <div class="campo-filtro">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for erro in field.errors %}
+                    <small class="erro-campo">{{ erro }}</small>
+                {% endfor %}
+            </div>
+        {% endfor %}
+
+        <div class="acoes-filtro">
+            <button type="submit" class="btn btn-primario">Filtrar</button>
+            {% if filtrado %}
+                <a href="{% url 'relatorio_manutencoes' %}" class="btn btn-secundario">Limpar</a>
+            {% endif %}
+        </div>
+    </form>
+
+    <p class="resumo-relatorio">
+        O período filtra pela <strong>data de abertura</strong> da manutenção.
+        {% if form.is_valid or not filtrado %}
+            <strong>{{ linhas|length }}</strong> manutenç{{ linhas|length|pluralize:"ão,ões" }} encontrada{{ linhas|length|pluralize }}.
+        {% endif %}
+    </p>
+
+    <table class="tabela">
+        <thead>
+            <tr>
+                {% for chave, titulo in colunas %}
+                    <th>{{ titulo }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for linha in linhas %}
+                <tr>
+                    <td><strong>{{ linha.veiculo }}</strong></td>
+                    <td>{{ linha.tipo }}</td>
+                    <td>{{ linha.abertura|date:"d/m/Y" }}</td>
+                    <td>{{ linha.conclusao|date:"d/m/Y"|default:"-" }}</td>
+                    <td>
+                        {% if linha.status == "Aberta" %}
+                            <span class="badge badge-em_manutencao">{{ linha.status }}</span>
+                        {% else %}
+                            <span class="badge badge-ativo">{{ linha.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if linha.custo is not None %}R$ {{ linha.custo|floatformat:"2g" }}{% else %}-{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="6" class="vazio">
+                        {% if filtrado and not form.is_valid %}
+                            Ajuste os filtros acima para gerar o relatório.
+                        {% else %}
+                            Nenhuma manutenção encontrada para os filtros informados.
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

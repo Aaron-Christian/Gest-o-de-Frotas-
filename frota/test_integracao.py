@@ -23,7 +23,7 @@ class ProtecaoDasRotasTests(TestCase):
     def test_t09_todas_as_rotas_internas_exigem_login(self):
         """T09 completo: GET e POST anônimos em qualquer rota do app vão para o login."""
         rotas = rotas_internas()
-        self.assertEqual(len(rotas), 17)
+        self.assertEqual(len(rotas), 18)
 
         for rota in rotas:
             for metodo in ("get", "post"):

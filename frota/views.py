@@ -6,8 +6,16 @@ from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import ManutencaoConclusaoForm, ManutencaoForm, MotoristaForm, VeiculoForm, VinculoForm
+from .forms import (
+    ManutencaoConclusaoForm,
+    ManutencaoForm,
+    MotoristaForm,
+    RelatorioManutencaoForm,
+    VeiculoForm,
+    VinculoForm,
+)
 from .models import Manutencao, Motorista, Veiculo, Vinculo
+from .relatorios import COLUNAS_RELATORIO, filtrar_manutencoes_relatorio, linhas_do_relatorio
 
 
 def calcular_indicadores():
@@ -368,3 +376,31 @@ def manutencao_concluir(request, pk):
         "botao": "Concluir manutenção",
     }
     return render(request, "frota/manutencao_conclusao.html", contexto)
+
+
+def relatorio_manutencoes(request):
+    """Tela 10 - Relatório de manutenções, com filtros por período de abertura e status."""
+    filtrado = bool(request.GET)
+    form = RelatorioManutencaoForm(request.GET or None)
+    linhas = []
+
+    if not filtrado or form.is_valid():
+        dados = form.cleaned_data if filtrado else {}
+        manutencoes = filtrar_manutencoes_relatorio(
+            data_inicial=dados.get("data_inicial"),
+            data_final=dados.get("data_final"),
+            status=dados.get("status", ""),
+        )
+        linhas = linhas_do_relatorio(manutencoes)
+    else:
+        messages.error(request, "Corrija os filtros antes de gerar o relatório.")
+
+    contexto = {
+        "form": form,
+        "colunas": COLUNAS_RELATORIO,
+        "linhas": linhas,
+        "filtrado": filtrado,
+        # Filtros em forma de URL, para a exportação CSV do próximo dia reaproveitar.
+        "querystring": request.GET.urlencode(),
+    }
+    return render(request, "frota/relatorio_manutencoes.html", contexto)

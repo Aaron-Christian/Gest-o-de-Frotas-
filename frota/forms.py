@@ -320,3 +320,36 @@ class ManutencaoConclusaoForm(forms.Form):
             self.add_error("custo", "O custo informado não pode ser negativo.")
 
         return dados
+
+
+class RelatorioManutencaoForm(forms.Form):
+    """Filtros do relatório de manutenções (tela 10): período de abertura e status."""
+
+    data_inicial = forms.DateField(
+        label="Abertura a partir de",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+    data_final = forms.DateField(
+        label="Abertura até",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+    status = forms.ChoiceField(
+        label="Status",
+        required=False,
+        choices=[("", "Todos os status")] + list(Manutencao.Status.choices),
+    )
+
+    def clean(self):
+        dados = super().clean()
+        data_inicial = dados.get("data_inicial")
+        data_final = dados.get("data_final")
+
+        if data_inicial and data_final and data_final < data_inicial:
+            self.add_error(
+                "data_final",
+                "A data final não pode ser anterior à data inicial.",
+            )
+
+        return dados
