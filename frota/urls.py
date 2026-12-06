@@ -21,4 +21,5 @@ urlpatterns = [
     path("manutencoes/nova/", views.manutencao_criar, name="manutencao_criar"),
     path("manutencoes/<int:pk>/concluir/", views.manutencao_concluir, name="manutencao_concluir"),
     path("relatorio/", views.relatorio_manutencoes, name="relatorio_manutencoes"),
+    path("relatorio/exportar/", views.relatorio_exportar_csv, name="relatorio_exportar_csv"),
 ]

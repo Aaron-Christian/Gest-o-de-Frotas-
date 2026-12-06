@@ -7,6 +7,9 @@
 <div class="painel">
     <div class="cabecalho-secao">
         <h2>Relatório de manutenções</h2>
+        {% if form.is_valid or not filtrado %}
+            <a href="{% url 'relatorio_exportar_csv' %}{% if querystring %}?{{ querystring }}{% endif %}" class="btn btn-primario">Exportar CSV</a>
+        {% endif %}
     </div>
 
     <form method="get" class="filtros filtros-relatorio">

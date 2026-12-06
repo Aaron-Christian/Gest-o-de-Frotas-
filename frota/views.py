@@ -3,7 +3,10 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import (
@@ -15,7 +18,12 @@ from .forms import (
     VinculoForm,
 )
 from .models import Manutencao, Motorista, Veiculo, Vinculo
-from .relatorios import COLUNAS_RELATORIO, filtrar_manutencoes_relatorio, linhas_do_relatorio
+from .relatorios import (
+    COLUNAS_RELATORIO,
+    escrever_csv_relatorio,
+    filtrar_manutencoes_relatorio,
+    linhas_do_relatorio,
+)
 
 
 def calcular_indicadores():
@@ -400,7 +408,35 @@ def relatorio_manutencoes(request):
         "colunas": COLUNAS_RELATORIO,
         "linhas": linhas,
         "filtrado": filtrado,
-        # Filtros em forma de URL, para a exportação CSV do próximo dia reaproveitar.
+        # Filtros em forma de URL, levados pelo botão "Exportar CSV".
         "querystring": request.GET.urlencode(),
     }
     return render(request, "frota/relatorio_manutencoes.html", contexto)
+
+
+def relatorio_exportar_csv(request):
+    """Exporta o relatório em CSV com os mesmos filtros e colunas da tela 10."""
+    form = RelatorioManutencaoForm(request.GET)
+
+    if not form.is_valid():
+        # Volta para o relatório com os mesmos filtros: a tela mostra os erros.
+        url = reverse("relatorio_manutencoes")
+        if request.GET:
+            url = f"{url}?{request.GET.urlencode()}"
+        return redirect(url)
+
+    manutencoes = filtrar_manutencoes_relatorio(
+        data_inicial=form.cleaned_data.get("data_inicial"),
+        data_final=form.cleaned_data.get("data_final"),
+        status=form.cleaned_data.get("status", ""),
+    )
+    linhas = linhas_do_relatorio(manutencoes)
+
+    nome_arquivo = f"relatorio_manutencoes_{timezone.localdate():%Y%m%d}.csv"
+    resposta = HttpResponse(content_type="text/csv; charset=utf-8")
+    resposta["Content-Disposition"] = f'attachment; filename="{nome_arquivo}"'
+    # BOM (o mesmo do "utf-8-sig") gravado uma única vez no início:
+    # assim o Excel em português abre os acentos corretamente.
+    resposta.write("\ufeff")
+    escrever_csv_relatorio(resposta, linhas)
+    return resposta
