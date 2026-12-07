@@ -1,18 +1,16 @@
 # Evidências visuais
 
-Coloque aqui os prints das telas (formato `.png`), sem dados sensíveis.
-Nomes sugeridos, na ordem do roteiro de demonstração:
+Prints das principais telas do sistema, rodando localmente com os dados de exemplo
+(`python manage.py carregar_exemplos`). Nenhum print mostra senha ou dados sensíveis.
 
-| Arquivo | O que mostrar |
+| Arquivo | O que mostra |
 |---|---|
-| `01-login.png` | Tela de login (tela 01) |
-| `02-painel.png` | Painel com os seis indicadores (tela 02) |
-| `03-veiculos.png` | Listagem de veículos com busca e filtro (tela 03) |
-| `04-veiculo-form.png` | Cadastro/edição de veículo (tela 04) |
-| `05-motoristas.png` | Listagem de motoristas (tela 05) |
-| `06-motorista-form.png` | Cadastro/edição de motorista (tela 06) |
-| `07-vinculos.png` | Vínculos e histórico (tela 07) |
-| `08-manutencoes.png` | Listagem e abertura de manutenções (tela 08) |
-| `09-conclusao.png` | Conclusão de manutenção (tela 09) |
-| `10-relatorio.png` | Relatório com filtros e botão Exportar CSV (tela 10) |
-| `11-testes.png` | Terminal com `python manage.py test` terminando em OK |
+| `01-login.png` | Tela de login |
+| `02-painel.png` | Painel inicial com os indicadores da frota e de manutenção |
+| `03-veiculos.png` | Listagem de veículos com busca, filtro por status e ações |
+| `04-motoristas.png` | Listagem de motoristas com busca, filtro por status e ações |
+| `05-manutencao.png` | Manutenções e histórico, com abertura e conclusão |
+| `06-vinculos.png` | Vínculos ativos e encerrados, preservando o histórico |
+| `07-relatorio.png` | Relatório de manutenções com filtros e botão Exportar CSV |
+
+Os testes automatizados podem ser conferidos rodando `python manage.py test`.
