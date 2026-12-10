@@ -128,12 +128,27 @@ class Command(BaseCommand):
 
     def criar_vinculos(self, veiculos, motoristas):
         for matricula, placa, inicio, termino in VINCULOS:
+            motorista = motoristas[matricula]
+            veiculo = veiculos[placa]
             situacao = Vinculo.Situacao.ENCERRADO if termino else Vinculo.Situacao.ATIVO
-            Vinculo.objects.get_or_create(
-                motorista=motoristas[matricula],
-                veiculo=veiculos[placa],
+
+            if Vinculo.objects.filter(
+                motorista=motorista, veiculo=veiculo, data_inicio=inicio
+            ).exists():
+                continue
+
+            if situacao == Vinculo.Situacao.ATIVO:
+                if motorista.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).exists():
+                    continue
+                if veiculo.vinculos.filter(situacao=Vinculo.Situacao.ATIVO).count() >= 3:
+                    continue
+
+            Vinculo.objects.create(
+                motorista=motorista,
+                veiculo=veiculo,
                 data_inicio=inicio,
-                defaults={"data_termino": termino, "situacao": situacao},
+                data_termino=termino,
+                situacao=situacao,
             )
 
     def criar_manutencoes(self, veiculos):
